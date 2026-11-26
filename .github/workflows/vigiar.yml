@@ -1,0 +1,26 @@
+name: Vigiar Fundo Ambiental
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Executar verificador
+        run: python3 verificar.py
+      - name: Guardar registo se enviou alerta
+        run: |
+          if [ -f ja_avisado.txt ]; then
+            git config user.name "github-actions"
+            git config user.email "github-actions@github.com"
+            git add ja_avisado.txt
+            git commit -m "Registar alerta enviado"
+            git push
+          fi
