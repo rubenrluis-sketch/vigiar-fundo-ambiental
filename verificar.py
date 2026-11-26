@@ -20,12 +20,12 @@ PALAVRAS_CHAVE = [
 
 FICHEIRO_ESTADO = "ja_avisado.txt"
 
-# Se já enviou alerta antes, não volta a repetir
 if os.path.exists(FICHEIRO_ESTADO):
-    print("Alerta já enviado anteriormente.")
+    print("PARADO: O ficheiro ja_avisado.txt existe.")
     exit(0)
 
 def enviar_alerta(mensagem, link):
+    print(f"A ENVIAR ALERTA para {TOPICO_NTFY}: {mensagem}")
     req = urllib.request.Request(
         f"https://ntfy.sh/{TOPICO_NTFY}",
         data=mensagem.encode("utf-8"),
@@ -36,23 +36,27 @@ def enviar_alerta(mensagem, link):
             "Tags": "car,rotating_light"
         }
     )
-    urllib.request.urlopen(req)
+    resp = urllib.request.urlopen(req)
+    print(f"RESPOSTA NTFY: {resp.status}")
     with open(FICHEIRO_ESTADO, "w") as f:
         f.write(mensagem)
 
 for url in URLS:
     try:
+        print(f"A verificar: {url}")
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         html = urllib.request.urlopen(req, timeout=15).read().decode("utf-8", errors="ignore").lower()
+        print(f"Tamanho da pagina lida: {len(html)} caracteres")
 
-        if "apoios-2027" in url and "404" not in html and "página não encontrada" not in html:
-            enviar_alerta("A página Apoios 2027 já está ativa no Fundo Ambiental!", url)
-            break
-
+        # Teste temporario com 2026
         if "2026" in html:
+            print("Encontrou '2026' na pagina!")
             for palavra in PALAVRAS_CHAVE:
                 if palavra in html:
-                    enviar_alerta(f"Detetada referência a '{palavra}' e '2027' no Fundo Ambiental!", url)
+                    print(f"Encontrou palavra-chave: {palavra}")
+                    enviar_alerta(f"Teste: '{palavra}' e '2026' no Fundo Ambiental!", url)
                     break
-    except Exception:
-        pass
+            else:
+                print("Nenhuma palavra-chave encontrada nesta pagina.")
+    except Exception as e:
+        print(f"ERRO ao ler {url}: {e}")
