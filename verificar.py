@@ -1,4 +1,6 @@
 import urllib.request
+import hashlib
+import re
 import os
 
 TOPICO_NTFY = "aviso_carro_eletrico_84920"
@@ -18,17 +20,38 @@ PALAVRAS_CHAVE = [
     "apoios-2027"
 ]
 
+MAX_AVISOS_POR_NOVIDADE = 3
 FICHEIRO_ESTADO = "ja_avisado.txt"
 
+# Lê o histórico no formato: assinatura_da_pagina|vezes_enviado
+historico = {}
 if os.path.exists(FICHEIRO_ESTADO):
-    print("PARADO: O ficheiro ja_avisado.txt existe.")
-    exit(0)
+    with open(FICHEIRO_ESTADO, "r", encoding="utf-8") as f:
+        for linha in f:
+            partes = linha.strip().split("|")
+            if len(partes) == 2:
+                historico[partes[0]] = int(partes[1])
 
-def enviar_alerta(mensagem, link):
-    print(f"A ENVIAR ALERTA para {TOPICO_NTFY}: {mensagem}")
+def guardar_historico():
+    with open(FICHEIRO_ESTADO, "w", encoding="utf-8") as f:
+        for assinatura, contagem in sorted(historico.items()):
+            f.write(f"{assinatura}|{contagem}\n")
+
+def limpar_texto(html):
+    # Remove scripts, estilos e espaços extra para comparar apenas o texto real da página
+    sem_scripts = re.sub(r"<(script|style).*?>.*?</\1>", "", html, flags=re.DOTALL)
+    texto = re.sub(r"<[^>]+>", " ", sem_scripts)
+    return " ".join(texto.split())
+
+def enviar_alerta(assinatura, mensagem, link):
+    vezes = historico.get(assinatura, 0)
+    if vezes >= MAX_AVISOS_POR_NOVIDADE:
+        return
+
+    numero_aviso = vezes + 1
     req = urllib.request.Request(
         f"https://ntfy.sh/{TOPICO_NTFY}",
-        data=mensagem.encode("utf-8"),
+        data=f"[{numero_aviso}/{MAX_AVISOS_POR_NOVIDADE}] {mensagem}".encode("utf-8"),
         headers={
             "Title": "Fundo Ambiental: Novo Aviso!",
             "Priority": "urgent",
@@ -36,27 +59,31 @@ def enviar_alerta(mensagem, link):
             "Tags": "car,rotating_light"
         }
     )
-    resp = urllib.request.urlopen(req)
-    print(f"RESPOSTA NTFY: {resp.status}")
-    with open(FICHEIRO_ESTADO, "w") as f:
-        f.write(mensagem)
+    urllib.request.urlopen(req)
+    historico[assinatura] = numero_aviso
+    guardar_historico()
 
 for url in URLS:
     try:
-        print(f"A verificar: {url}")
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         html = urllib.request.urlopen(req, timeout=15).read().decode("utf-8", errors="ignore").lower()
-        print(f"Tamanho da pagina lida: {len(html)} caracteres")
+        texto_limpo = limpar_texto(html)
 
-        # Teste temporario com 2026
-        if "2026" in html:
-            print("Encontrou '2026' na pagina!")
+        # Cria uma assinatura única do conteúdo atual da página
+        assinatura_pagina = hashlib.md5(f"{url}:{texto_limpo}".encode("utf-8")).hexdigest()
+
+        if "apoios-2027" in url and "404" not in texto_limpo and "página não encontrada" not in texto_limpo:
+            enviar_alerta(assinatura_pagina, "A página Apoios 2027 já está ativa no Fundo Ambiental!", url)
+            continue
+
+        if "2027" in texto_limpo:
             for palavra in PALAVRAS_CHAVE:
-                if palavra in html:
-                    print(f"Encontrou palavra-chave: {palavra}")
-                    enviar_alerta(f"Teste: '{palavra}' e '2026' no Fundo Ambiental!", url)
+                if palavra in texto_limpo:
+                    enviar_alerta(
+                        assinatura_pagina,
+                        f"Novidade no Fundo Ambiental ('{palavra}' e '2027')!",
+                        url
+                    )
                     break
-            else:
-                print("Nenhuma palavra-chave encontrada nesta pagina.")
-    except Exception as e:
-        print(f"ERRO ao ler {url}: {e}")
+    except Exception:
+        pass
