@@ -1,7 +1,7 @@
 import urllib.request
 import os
 
-TOPICO_NTFY = "fundo_ambiental_pt_94827"
+TOPICO_NTFY = "aviso_carro_eletrico_84920"
 
 URLS = [
     "https://www.fundoambiental.pt/",
