@@ -49,7 +49,7 @@ for url in URLS:
             enviar_alerta("A página Apoios 2027 já está ativa no Fundo Ambiental!", url)
             break
 
-        if "2027" in html:
+        if "2026" in html:
             for palavra in PALAVRAS_CHAVE:
                 if palavra in html:
                     enviar_alerta(f"Detetada referência a '{palavra}' e '2027' no Fundo Ambiental!", url)
